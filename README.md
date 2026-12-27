@@ -2,7 +2,14 @@
 
 [Open Algebra Lab](https://marbinner.github.io/algebra/)
 
-Explore abstract algebra by changing one rule at a time. The playground, structure map and challenges all use the same small collection of interactive experiments.
+Explore abstract algebra by changing one rule at a time. Start with a visual experiment, read the proof idea, and try a problem before opening the worked solution.
+
+## Ways to study
+
+- The [study guide](https://marbinner.github.io/algebra/#study) connects 52 lessons across foundations, groups, rings, fields, modules and further directions. Each lesson links to an experiment and includes a self-check and a problem with a hint and solution.
+- The [example library](https://marbinner.github.io/algebra/#examples) contains 64 examples in nine families. Search for a name, symbol or property. Compare [the Klein group](https://marbinner.github.io/algebra/#klein) with [the cyclic group of order four](https://marbinner.github.io/algebra/#c4?x=1&y=0). Can the first element you choose generate all four?
+- The [structure map](https://marbinner.github.io/algebra/#map) follows relationships between structures. Its other tabs connect [single operations to groups](https://marbinner.github.io/algebra/#map?magma) and [domains to fields](https://marbinner.github.io/algebra/#map?integral-domain).
+- Use the glossary to look up 100 terms and jump to a related example or lesson. Use **Review later** to revisit any lesson. The [challenges](https://marbinner.github.io/algebra/#challenges) check your work as you change an experiment.
 
 ## A first investigation
 
@@ -33,20 +40,25 @@ In **Settings → Pages**, select **Deploy from a branch**, **main** and **/ (ro
 
 ## Scope and storage
 
-- Eleven experiments cover cyclic and dihedral groups, permutations, modular rings, four-element algebras, vector spaces, linear maps, modules, homomorphisms, quotients and operation tables.
-- The examples are intentionally finite or low-dimensional. The module examples use integer scalars acting on cyclic groups. The map and quotient examples use additive cyclic groups.
+- Eleven core playgrounds cover cyclic and dihedral groups, permutations, modular rings, four-element algebras, vector spaces, linear maps, modules, homomorphisms, quotients and operation tables.
+- Finite examples compute their operation tables from the definitions. The Laws tab tests the displayed properties on the entire finite set. Counterexamples disprove a claim, while successful tests establish it for that example alone.
+- Eight infinite examples let you change bounded samples. Their diagrams show a finite window. In the infinite cyclic group, the controls specify a generator step and a number of repetitions. The polynomial ring takes linear or constant inputs and can display a quadratic result.
+- The guide is a study companion. Advanced topics such as Galois theory, representations, Lie algebras and homology are introductions. Proof ideas often illustrate part of a theorem or an application.
 - The vector diagrams show real spaces with integer-snapped controls. Dots in the span view sample integer combinations. They do not represent the entire real span.
 - The table builder exhaustively tests its finite input. Its reported classification uses the hierarchy of magmas, semigroups, monoids and groups.
-- Saved experiments and solved challenges stay in local browser storage. **Share** encodes the current experiment in the URL. Links do not include bookmark names or completion history.
+- Saved experiments, solved challenges, lesson checks and the review queue stay in local browser storage. **Share** encodes the current experiment in the URL. Links do not include bookmark names or completion history.
 
 ## Project layout
 
 - `src/math.js` contains the finite operations and checks.
 - `src/draw.js` draws diagrams and operation tables.
 - `src/labs.js` defines the experiments and their explanations.
-- `src/learn.js` contains the map, glossary and challenge conditions.
+- `src/catalog.js` and `src/examples.js` describe finite examples and render their actions, Hasse diagrams, tables and law checks.
+- `src/infinite.js` provides sample controls, arithmetic and plots for infinite structures.
+- `src/course.js`, `src/practice.js` and `src/study.js` contain the lessons, exercises and study interface.
+- `src/learn.js` contains the maps, glossary and challenge conditions.
 - `src/connect.js` carries examples between experiments.
 - `src/state.js` validates parameters and reads or writes share links.
 - `src/app.js` handles browser interaction and local persistence.
 
-DM Sans is bundled locally under the [SIL Open Font License](assets/dm-sans.LICENSE.txt).
+Geist and Geist Mono are bundled locally under the [SIL Open Font License](assets/geist.LICENSE.txt).

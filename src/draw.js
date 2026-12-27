@@ -1,10 +1,10 @@
 import { range, mod, gcd } from './math.js'
 export const colors = [
-  '#7351e9',
-  '#009e92',
-  '#ec7940',
-  '#4382d7',
-  '#cf528d',
+  '#255dde',
+  '#008879',
+  '#da602a',
+  '#805bbf',
+  '#b44874',
   '#759430',
   '#a25cbc',
   '#357589',
@@ -15,11 +15,11 @@ export const setText = (xs) => '{' + xs.join(', ') + '}'
 export const zed = (n) => 'ℤ<sub>' + n + '</sub>'
 const attrs = (act, label) =>
   act ? `role="button" tabindex="0" aria-label="${label}" data-act="${act}"` : ''
-export const svg = (label, body, width = 540, height = 460) =>
-  `<svg class="drawing" viewBox="0 0 ${width} ${height}" role="group" aria-label="${label}">${body}</svg>`
+export const svg = (label, body, width = 540, height = 460, left = 0) =>
+  `<svg class="drawing" viewBox="${left} 0 ${width} ${height}" role="group" aria-label="${label}">${body}</svg>`
 const line = (a, b, stroke, width = 2, extra = '') =>
   `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${stroke}" stroke-width="${width}" ${extra}/>`
-export const text = (x, y, label, size = 17, color = '#272438', other = '') =>
+export const text = (x, y, label, size = 17, color = '#1c2839', other = '') =>
   `<text x="${x}" y="${y}" font-size="${size}" text-anchor="middle" fill="${color}" dy=".35em" ${other}>${label}</text>`
 const circle = (p, r, fill, rest = '') =>
   `<circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="${fill}" ${rest}/>`
@@ -28,27 +28,27 @@ const polar = (i, n, r = 183) => [
   230 - r * Math.cos((2 * Math.PI * i) / n),
 ]
 const chevron = (x, y, degrees, color, s = 1) =>
-  `<path transform="translate(${x} ${y}) rotate(${degrees}) scale(${s})" d="M-9 -6.4 6 0 -9 6.4 -6 0Z" stroke="${color}" fill="${color}" stroke-width="1.3" stroke-linejoin="round"/>`
+  `<path transform="translate(${x} ${y}) rotate(${degrees}) scale(${s})" d="M-6.5 -4.5 5 0 -6.5 4.5 -4.5 0Z" stroke="${color}" fill="${color}" stroke-width="1.3" stroke-linejoin="round"/>`
 const at = (p, q, t) => p.map((v, i) => v * (1 - t) + q[i] * t)
 const angle = (p, q) => (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI
 function node(p, r, color, id, active, action, label, bright = true) {
   return `<g class="dot" ${attrs(action, label)}>
-  ${active ? circle(p, r + 5, 'white', `stroke="${color}" stroke-width="2.6"`) : ''}
-  ${circle(p, r, bright ? color : '#fff', `stroke="${color}" stroke-width="2"`)}
-  ${text(...p, id, Math.min(20, r * 0.88), bright ? '#fff' : color, 'font-weight="650"')}</g>`
+  ${active ? circle(p, r + 4, 'white', `stroke="${color}" stroke-width="1.5"`) : ''}
+  ${circle(p, r, active ? color : bright ? 'color-mix(in srgb,' + color + ' 6%,white)' : 'white', `stroke="${color}" stroke-width="1.8"`)}
+  ${text(...p, id, Math.min(18, r * 0.88), active ? '#fff' : bright ? 'color-mix(in srgb,' + color + ' 78%,black)' : '#838a96', 'font-weight="540"')}</g>`
 }
 
 export function clock(n, k, groups, start, t, focusOnly = false, action = 'Start at') {
-  const r = Math.min(23.5, 415 / n)
+  const r = Math.min(20, 394 / n)
   const current = (start + t * k) % n,
     activeGroup = groups.findIndex((c) => c.includes(start))
-  let bg = circle([270, 230], 183, 'none', 'stroke="#ced1e2" stroke-dasharray="4 5" stroke-width="1.6"')
+  let bg = circle([270, 230], 183, 'none', 'stroke="#c7d0dc" stroke-dasharray="3 5" stroke-width="1.2"')
   let edges = '',
     nodes = ''
   for (const [j, g] of groups.entries()) {
     const color = hue(j)
     if (g.length > 2 && groups.length > 1)
-      bg += `<polygon points="${g.map((i) => polar(i, n)).join(' ')}" fill="${color}" fill-opacity=".028"/>`
+      bg += `<polygon points="${g.map((i) => polar(i, n)).join(' ')}" fill="${color}" fill-opacity=".014"/>`
     for (const i of g) {
       const p = polar(i, n),
         q = polar(i + k, n),
@@ -57,12 +57,12 @@ export function clock(n, k, groups, start, t, focusOnly = false, action = 'Start
       const dim = focusOnly && j !== activeGroup
       let edge
       if (g.length === 1) {
-        edge = `<g transform="translate(${p}) rotate(${(360 * i) / n})"><path d="M-11 16 C-50 82 50 82 11 16" fill="none" stroke="${color}" stroke-width="3"/>${chevron(11, 58, -30, color, 0.75)}</g>`
+        edge = `<g transform="translate(${p}) rotate(${(360 * i) / n})"><path d="M-11 16 C-50 82 50 82 11 16" fill="none" stroke="${color}" stroke-width="2.1"/>${chevron(11, 58, -30, color, 0.75)}</g>`
       } else if (g.length === 2) {
-        edge = `<g transform="translate(${mid}) rotate(${a})"><path d="M-183 0Q0 -95 183 0" fill="none" stroke="${color}" stroke-width="3"/>${chevron(0, -47.5, 0, color)}</g>`
+        edge = `<g transform="translate(${mid}) rotate(${a})"><path d="M-183 0Q0 -95 183 0" fill="none" stroke="${color}" stroke-width="2.1"/>${chevron(0, -47.5, 0, color)}</g>`
       } else {
         edge =
-          line(p, q, color, 3.2) +
+          line(p, q, color, 2.1) +
           chevron(...mid, a, color, n > 16 && (k === 1 || k === n - 1) ? 0.65 : 1)
       }
       edges += `<g opacity="${dim ? 0.09 : 1}">${edge}</g>`
@@ -72,9 +72,9 @@ export function clock(n, k, groups, start, t, focusOnly = false, action = 'Start
   const space = 183 * Math.abs(Math.cos((Math.PI * k) / n))
   const label =
     space > 68 && k !== 0
-      ? `${circle([270, 230], 51, '#ffffff', 'opacity=".9"')}
-    ${text(270, 219, '+' + k, 37, '#292840', 'font-weight="650" letter-spacing="-1"')}
-    ${text(270, 253, 'mod ' + n, 17, '#74758b', 'font-weight="500"')}`
+      ? `${circle([270, 230], 43, '#ffffff', 'opacity=".72"')}
+    ${text(270, 218, '+' + k, 31, '#172238', 'class="number" font-weight="500"')}
+    ${text(270, 249, 'mod ' + n, 15, '#596879', 'class="number"')}`
       : ''
   return svg('Addition by ' + k + ' modulo ' + n, bg + edges + label + '<g class="travel"></g>' + nodes)
 }
@@ -107,11 +107,11 @@ export function polygon(n, rotation, sign) {
   const shape = range(n)
     .map((i) => p(i))
     .join(' ')
-  let s = `<g class="moving"><polygon points="${shape}" fill="#ede9ff" stroke="#8062e4" stroke-width="3"/>`,
+  let s = `<g class="moving"><polygon points="${shape}" fill="#eff5ff" stroke="#346bde" stroke-width="2.1"/>`,
     labels = ''
   for (const i of range(n)) {
     const pos = mod(rotation + sign * i, n)
-    s += line([270, 230], p(pos), '#c7b9f9', 1.6)
+    s += line([270, 230], p(pos), '#a0bbf8', 1.6)
     labels += text(...polar(i, n, 211), symbol(i), 16, '#717386')
   }
   s += line([270, 230], p(rotation), hue(0), 4)
@@ -120,7 +120,7 @@ export function polygon(n, rotation, sign) {
     'Polygon with vertex A at position ' +
       symbol(rotation) +
       (sign === 1 ? ', clockwise order' : ', reflected order'),
-    s + '</g>' + line([270, 80], [270, 386], '#948eb0', 1.6, 'stroke-dasharray="6 6"') + labels,
+    s + '</g>' + line([270, 80], [270, 386], '#64748b', 1.6, 'stroke-dasharray="6 6"') + labels,
   )
 }
 
@@ -130,14 +130,14 @@ export function mapping(n, m, f, opts = {}) {
     radius = Math.min(24, 220 / max)
   const pos = (i, count) => 270 + (i - (count - 1) / 2) * Math.min(92, 494 / count)
   let s =
-    text(270, 54, top, 18, '#69677f', 'font-weight="550"') +
-    text(270, 406, bottom, 18, '#69677f', 'font-weight="550"')
+    text(270, 54, top, 18, '#435064', 'font-weight="550"') +
+    text(270, 406, bottom, 18, '#435064', 'font-weight="550"')
   for (const i of range(n)) {
     const x = pos(i, n),
       y = pos(f(i), m),
       color = hue(colorByInput ? i : f(i))
     const active = selected === undefined || selected === i
-    s += `<g opacity="${active ? 1 : 0.35}"><path d="M${x} 120C${x} 222 ${y} 238 ${y} 340" stroke="${color}" fill="none" stroke-width="${active ? 3.5 : 2.5}"/>${chevron(y, 330 - radius, 90, color)}</g>`
+    s += `<g opacity="${active ? 1 : 0.35}"><path d="M${x} 120C${x} 222 ${y} 238 ${y} 340" stroke="${color}" fill="none" stroke-width="${active ? 2.3 : 1.8}"/>${chevron(y, 330 - radius, 90, color)}</g>`
   }
   for (const i of range(n))
     s += node(
@@ -216,7 +216,7 @@ export function plane({ a, b, c, d, linear = false, addition = false }) {
     return `<g data-drag="${id}" class="handle">${line(p, q, color, 4)}
       ${to.some((x) => x !== 0) ? chevron(q[0] - 9 * Math.cos(θ), q[1] - 9 * Math.sin(θ), ang, color, 1.25) : ''}
       ${circle(q, 14, 'transparent')}
-      ${circle(q, 5, 'white', `stroke="${color}" stroke-width="3"`)}
+      ${circle(q, 5, 'white', `stroke="${color}" stroke-width="2.1"`)}
       ${text(q[0] + (to[0] > 0 ? 14 : -14), q[1] + (to[1] < 0 ? 13 : -13), label, 22, color, 'font-weight="650" font-style="italic"')}</g>`
   }
   const sum = (i, j) => [i * a + j * c, i * b + j * d]
@@ -243,13 +243,13 @@ export function plane({ a, b, c, d, linear = false, addition = false }) {
       for (let j = -48; j <= 48; j++) {
         const t = sum(i, j)
         if (Math.abs(t[0]) <= 6 && Math.abs(t[1]) <= 5 && !seen.has(t.join())) {
-          bg += circle(pos(t), 3.5, '#b6a3ef')
+          bg += circle(pos(t), 3.5, '#84a8e1')
           seen.add(t.join())
         }
       }
   }
   const points = [[0, 0], u, sum(1, 1), v].map(pos)
-  bg += `<polygon points="${points.join(' ')}" fill="#825bef" fill-opacity=".105" stroke="#9884db" stroke-width="2" stroke-dasharray="6 5"/>`
+  bg += `<polygon points="${points.join(' ')}" fill="#386bdb" fill-opacity=".105" stroke="#799dd8" stroke-width="2" stroke-dasharray="6 5"/>`
   if (addition) fg += line([270, 230], points[2], hue(2), 3) + circle(points[2], 6, hue(2))
   else if (a * d === b * c && (a || b || c || d)) {
     const w = a || b ? u : v

@@ -3,8 +3,21 @@ import { icon } from './icons.js'
 import { range, mod, degree, swap } from './math.js'
 import { normalize, encode, decode } from './state.js'
 import { animateStep } from './draw.js'
-import { related } from './connect.js'
-import { challenges, topics, glossary, libraryPage, atlasPage } from './learn.js'
+import { related, exampleConnection } from './connect.js'
+import {
+  challenges,
+  topics,
+  glossary,
+  libraryPage,
+  atlasPage,
+  topicSlug,
+  diagramFor,
+  diagramLink,
+} from './learn.js'
+import { catalog } from './catalog.js'
+import { families, exampleList, catalogPage } from './examples.js'
+import { lessons } from './course.js'
+import { reading, studyPage, studySide, syllabus, question, reviewLabel } from './study.js'
 
 const $ = (sel) => document.querySelector(sel)
 const main = $('#main'),
@@ -31,6 +44,7 @@ let page = 'lab',
   more = false,
   drag,
   topic = 1,
+  diagram = 0,
   showHint = false
 let toastId
 function toast(msg) {
@@ -58,6 +72,16 @@ function store(k, data) {
   }
 }
 let done = read('done')
+const validLessons = (storageKey) => {
+  const ids = new Set(read(storageKey))
+  return lessons.filter((l) => ids.has(l.id)).map((l) => l.id)
+}
+let completed = validLessons('completed'),
+  review = validLessons('review')
+let lessonId,
+  family = '',
+  previousLab = '#cyclic',
+  fromLesson
 let saved = read('saved').filter(
   (e) =>
     e &&
@@ -66,16 +90,55 @@ let saved = read('saved').filter(
     Object.hasOwn(labs, e.hash.slice(1).split('?')[0]),
 )
 function nav() {
+  const current = page === 'lab' && labs[key].example ? 'examples' : page
   const links = [
     ['lab', 'lab', 'Playground'],
+    ['examples', 'library', 'Examples'],
+    ['study', 'book', 'Study guide'],
     ['atlas', 'atlas', 'Structure map'],
     ['challenges', 'challenge', 'Challenges'],
   ]
   return links
     .map(
       ([id, ico, title]) =>
-        `<button data-act="page:${id}" ${page === id ? 'aria-current="page"' : ''}>${icon(ico, 20)}${title}</button>`,
+        `<button data-act="page:${id}" ${current === id ? 'aria-current="page"' : ''}>${icon(ico, 20)}${title}</button>`,
     )
+    .join('')
+}
+function library() {
+  if (page === 'study') return studySide(lessonId, completed, review)
+  if (page === 'examples' || (page === 'lab' && labs[key].example)) {
+    const group = page === 'examples' ? family : labs[key].category
+    const familyLinks = families
+      .map((name, i) => {
+        const entries = catalog.filter((e) => e.family === name)
+        return `<button data-act="family:${i + 1}" ${name === group && page === 'examples' ? 'aria-current="page"' : ''}>${icon(entries[0].icon)}${name}<small>${entries.length}</small></button>`
+      })
+      .join('')
+    const siblings = catalog.filter((e) => e.family === group)
+    const secondary =
+      page === 'lab'
+        ? `<div class="section-name">${group}</div>` +
+          siblings
+            .map(
+              (e) =>
+                `<button data-act="lab:${e.id}" ${key === e.id ? 'aria-current="page"' : ''}>${e.title}</button>`,
+            )
+            .join('')
+        : ''
+    return `<div class="section-name">Library</div><button data-act="family:0" ${!group ? 'aria-current="page"' : ''}>${icon('library')}All examples<small>${catalog.length}</small></button>${secondary}<div class="section-name">Families</div>${familyLinks}`
+  }
+  let category = ''
+  return Object.entries(labs)
+    .filter(([, lab]) => !lab.example)
+    .map(([id, lab]) => {
+      const title = lab.category !== category ? `<div class="section-name">${lab.category}</div>` : ''
+      category = lab.category
+      return (
+        title +
+        `<button data-act="lab:${id}" ${page === 'lab' && key === id ? 'aria-current="page"' : ''}>${icon(lab.icon, 20)}${lab.name}</button>`
+      )
+    })
     .join('')
 }
 function frame() {
@@ -84,22 +147,14 @@ function frame() {
     <nav>${nav()}</nav><div class="header-buttons">
     ${button('help', 'help', 'Guide', 'help', true)}<i></i>${button('saved', 'bookmark', 'Saved', 'saved')}
     ${button('share', 'share', 'Share', 'primary share')}</div>`
-  let category = ''
   side.innerHTML =
     `<div class="mobile-nav"><div class="section-name">Explore</div>${nav()}<button data-act="help">${icon('help', 20)}Guide</button></div><div class="lib-body">` +
-    Object.entries(labs)
-      .map(([id, lab]) => {
-        const title = lab.category !== category ? `<div class="section-name">${lab.category}</div>` : ''
-        category = lab.category
-        return (
-          title +
-          `<button data-act="lab:${id}" ${page === 'lab' && key === id ? 'aria-current="page"' : ''}>${icon(lab.icon, 20)}${lab.name}</button>`
-        )
-      })
-      .join('') +
+    library() +
     `</div><div class="lib-bottom"><button data-act="glossary">${icon('book', 20)}Glossary</button></div>`
 }
 function route() {
+  fromLesson = page === 'study' ? lessonId : undefined
+  if (page === 'lab' && s && !labs[key].example) previousLab = encode(key, s, quest?.key)
   stop()
   menu(false)
   if (dialog.open) dialog.close()
@@ -108,18 +163,24 @@ function route() {
   showHint = false
   const hash = location.hash
   const route = hash.slice(1).split('?')[0]
-  page = route === 'map' ? 'atlas' : route === 'challenges' ? 'challenges' : 'lab'
+  page = route === 'map' ? 'atlas' : ['challenges', 'examples', 'study'].includes(route) ? route : 'lab'
+  if (page === 'study') lessonId = hash.split('?')[1]
+  if (page === 'examples') family = families[Number(hash.split('?')[1]) - 1] || ''
   if (page === 'lab') {
     const state = decode(hash)
     key = state.key
+    const source = lessons.find((l) => l.id === fromLesson)
+    if (source?.lab.split('?')[0] !== key && labs[key].example?.lesson !== fromLesson)
+      fromLesson = undefined
     s = state.s
     quest = challenges.find((q) => q.key === key && q.key === state.quest)
   }
   if (page === 'atlas')
     topic = Math.max(
       0,
-      topics.findIndex(([name]) => name.toLowerCase().replaceAll(' ', '-') === hash.split('?')[1]),
+      topics.findIndex((_, i) => topicSlug(i) === hash.split('?')[1]?.split('&')[0]),
     )
+  if (page === 'atlas') diagram = diagramFor(topic, Number(hash.split('&')[1]))
   frame()
   main.innerHTML = `<div class="inner"></div>`
   const inner = $('.inner')
@@ -140,10 +201,19 @@ function route() {
         <section class="insight" id="insight"></section>
       </aside></div><div id="related"></div>`
     render()
-  } else inner.innerHTML = page === 'atlas' ? atlasPage(topic) : libraryPage(done)
+  } else if (page === 'study') inner.innerHTML = studyPage(lessonId, completed, review)
+  else if (page === 'examples') inner.innerHTML = catalogPage(family)
+  else inner.innerHTML = page === 'atlas' ? atlasPage(topic, diagram) : libraryPage(done)
   document.title =
-    (page === 'lab' ? labs[key].name : page === 'atlas' ? 'Structure map' : 'Challenges') +
-    ' · Algebra Lab'
+    (page === 'lab'
+      ? labs[key].name
+      : page === 'atlas'
+        ? 'Structure map'
+        : page === 'study'
+          ? lessons.find((l) => l.id === lessonId)?.title || 'Study guide'
+          : page === 'examples'
+            ? 'Examples'
+            : 'Challenges') + ' · Algebra Lab'
   window.scrollTo(0, 0)
 }
 function go(hash) {
@@ -174,15 +244,21 @@ function render(options = {}) {
   const lab = labs[key],
     old = document.activeElement
   const ref = old?.dataset?.act
+  const select = old?.dataset?.select
   model = lab.show(s)
+  const priorGrid = $('#scene .grid-scroll')
+  const gridPosition = priorGrid && [priorGrid.scrollLeft, priorGrid.scrollTop]
   $('#scene').innerHTML = model.body
+  if (gridPosition) $('#scene .grid-scroll')?.scrollTo(...gridPosition)
   renderFoot()
   if (options.play) {
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
       animateStep($('.travel'), s, options.dir, speed)
     return
   }
-  $('#related').innerHTML = related(key, s)
+  $('#related').innerHTML =
+    (lab.example ? exampleConnection(key, families.indexOf(lab.category)) : related(key, s)) +
+    reading(key, fromLesson)
   $('#badge').innerHTML = model.badge
   $('#description').innerHTML = model.description
   $('.tabs').innerHTML =
@@ -217,12 +293,14 @@ function render(options = {}) {
   $('#facts').innerHTML = model.facts
     .map(([label, value]) => `<div><span>${label}</span><strong>${value}</strong></div>`)
     .join('')
-  $('#insight').innerHTML = `<h2>${icon('idea', 21)}What to notice</h2>
+  $('#insight').innerHTML = `<h2>${icon('observe', 18)}What to notice</h2>
     <p>${model.insight}</p>
     ${more ? `<p class="why-text">${model.why}</p>` : ''}
     <button class="why" aria-expanded="${more}" data-act="why">Why it works ${icon('down', 16)}</button>
-    <div class="try"><button data-act="try">${icon('spark', 17)}${model.try[0]}</button></div>`
+    <div class="try"><button data-act="try">${icon(lab.example?.ops ? 'table' : 'lab', 17)}${model.try[0]}</button></div>`
   renderQuest()
+  if (select && !old.isConnected)
+    params.querySelector('[data-select="' + select + '"]')?.focus({ preventScroll: true })
   if (ref && old && !old.isConnected)
     [...main.querySelectorAll('[data-act]')]
       .find((el) => el.dataset.act === ref)
@@ -313,12 +391,15 @@ function bookmarks() {
   )
 }
 function glossaryList(query = '') {
-  const filtered = glossary.filter(([name]) => name.toLowerCase().includes(query.trim().toLowerCase()))
+  const q = query.trim().toLowerCase()
+  const matches = glossary.filter(([name]) => name.toLowerCase().includes(q))
+  const filtered = matches.length ? matches : glossary.filter(([, def]) => def.toLowerCase().includes(q))
+  $('#terms').scrollTop = 0
   $('#terms').innerHTML =
     filtered
       .map(
-        ([name, def, id]) =>
-          `<article><b>${name}</b><p>${def}</p><button class="link" data-act="lab:${id}">Explore ${labs[id].name.toLowerCase()}</button></article>`,
+        ([name, def, id, lesson]) =>
+          `<article><b>${name}</b><p>${def}</p><button class="link" data-act="lab:${id}">Explore ${labs[id].name}</button><button class="link" data-act="lesson:${lesson}">Read lesson</button></article>`,
       )
       .join('') || '<p>No terms match this search.</p>'
 }
@@ -335,21 +416,56 @@ function action(code) {
       go('#cyclic')
       break
     case 'page':
-      go(
-        x === 'lab'
-          ? encode(key, s || normalize(key), quest?.key)
-          : x === 'atlas'
-            ? '#map'
-            : '#challenges',
-      )
+      if (x === 'lab' && page === 'lab' && !labs[key].example) menu(false)
+      else go(x === 'lab' ? previousLab : x === 'atlas' ? '#map' : '#' + x)
+      break
+    case 'unit': {
+      const node = $('[data-act="unit:' + n + '"]')
+      node.nextElementSibling.hidden = !node.nextElementSibling.hidden
+      node.setAttribute('aria-expanded', String(!node.nextElementSibling.hidden))
+      break
+    }
+    case 'lesson':
+      go('#study?' + x)
+      break
+    case 'review': {
+      review = review.includes(lessonId) ? review.filter((id) => id !== lessonId) : [...review, lessonId]
+      store('review', review)
+      $('#review').innerHTML = reviewLabel(review.includes(lessonId))
+      $('#review').setAttribute('aria-pressed', review.includes(lessonId))
+      break
+    }
+    case 'answer': {
+      const l = lessons.find((l) => l.id === lessonId)
+      $('#question').innerHTML = question(l, n)
+      $('[data-act="answer:' + n + '"]').focus({ preventScroll: true })
+      if (n === 0 && !completed.includes(l.id)) {
+        completed.push(l.id)
+        store('completed', completed)
+        $('#passed').textContent = 'Check passed'
+        $('.lib-body').innerHTML = library()
+      }
+      break
+    }
+    case 'family':
+      go(n ? '#examples?' + n : '#examples')
+      break
+    case 'cell':
+      update({ x: n, y: Number(y) })
+      break
+    case 'exchange':
+      update({ x: s.y, y: s.x })
       break
     case 'lab':
       go('#' + x)
       break
+    case 'diagram':
+      go(diagramLink(n))
+      break
     case 'topic':
       topic = n
-      $('.inner').innerHTML = atlasPage(n)
-      history.replaceState(null, '', '#map?' + topics[n][0].toLowerCase().replaceAll(' ', '-'))
+      $('.inner').innerHTML = atlasPage(n, diagram)
+      history.replaceState(null, '', '#map?' + topicSlug(n) + (diagram ? '&' + diagram : ''))
       if (innerWidth < 980) $('.atlas-info').scrollIntoView({ block: 'nearest' })
       break
     case 'quest':
@@ -478,9 +594,11 @@ function action(code) {
       modal(
         'Using Algebra Lab',
         `<div class="guide">
+      <h3>Study a topic</h3><p>Open the study guide for a sequence of lessons. Try each experiment and write your own solution before revealing the hint. Use Review later to keep a list of topics to revisit.</p>
       <h3>Change one thing</h3><p>Pick an experiment in the library. Change a parameter or select a point in a diagram to see what moves and what stays fixed.</p>
       <h3>Follow a pattern</h3><p>On the cycle graph, choose a starting point and press Play. Each color traces a different loop in the default example. The arrows show the next step. Try step 5, then 6.</p>
       <h3>Connect the ideas</h3><p>Look under “Why it works” for the reasoning, or use the structure map to explore related examples.</p>
+      <h3>Compare examples</h3><p>In Examples, fix the left input and follow where the right inputs go. On a finite structure, open Table to see the operation or Laws to check every case.</p>
       <h3>Keep an experiment</h3><p>Save keeps settings in your browser. Share copies a link that restores them. Press Escape to leave an expanded view.</p>
       ${button('glossary', 'book', 'Open glossary', 'outlined')}</div>`,
       )
@@ -565,6 +683,13 @@ document.addEventListener('submit', (e) => {
   }
 })
 document.addEventListener('input', (e) => {
+  const select = e.target.dataset.select
+  if (select === 'family') action('family:' + e.target.value)
+  else if (select) update({ [select]: Number(e.target.value) })
+  if (e.target.id === 'example-search')
+    $('#example-list').innerHTML = exampleList(e.target.value, family)
+  if (e.target.id === 'lesson-search')
+    $('#lessons').innerHTML = syllabus(completed, review, e.target.value)
   if (e.target.id === 'speed') {
     speed = Number(e.target.value)
     if (playing) {

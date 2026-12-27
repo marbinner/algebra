@@ -18,6 +18,9 @@ import {
 } from './math.js'
 import { hue, symbol, setText, zed, clock, grid, mapping, polygon, plane, svg, text } from './draw.js'
 import { icon } from './icons.js'
+import { catalog } from './catalog.js'
+import { exampleLab } from './examples.js'
+import { infiniteLab } from './infinite.js'
 
 const plot = ['cycle', 'Cycle graph'],
   table = ['table', 'Table'],
@@ -282,7 +285,7 @@ function vectors(s, linear = false) {
     body: plane({ ...s, linear, addition }),
     foot: addition
       ? `<b>u + v = (${a + c}, ${b + d})</b>`
-      : `<span class="legend purple">${linear ? 'e₁′' : 'u'} = (${a}, ${b})</span><span class="legend mint">${linear ? 'e₂′' : 'v'} = (${c}, ${d})</span>`,
+      : `<span class="legend first">${linear ? 'e₁′' : 'u'} = (${a}, ${b})</span><span class="legend mint">${linear ? 'e₂′' : 'v'} = (${c}, ${d})</span>`,
     params:
       `<div class="pairs">${pair(linear ? 'e₁′' : 'u', 'a', a, 'b', b)}${pair(linear ? 'e₂′' : 'v', 'c', c, 'd', d)}</div>` +
       (linear
@@ -514,5 +517,8 @@ export const labs = {
     { n: 4, entries: addTable(4) },
     [['table', 'Operation table']],
     builder,
+  ),
+  ...Object.fromEntries(
+    catalog.map((entry) => [entry.id, entry.initial ? infiniteLab(entry) : exampleLab(entry)]),
   ),
 }

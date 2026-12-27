@@ -46,7 +46,9 @@ const shapes = {
   map: '<path d="M9 18 3 21V6l6-3 6 3 6-3v15l-6 3-6-3Zm0 0V3m6 3v15"/>',
   orbit: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.01"/>',
-  spark: '<path d="m11 3 2.4 7.1L21 13l-7.6 2.4L11 22l-2.6-6.6L2 13l6.4-2.9ZM19 2v5m-2.5-2.5h5"/>',
+  observe: '<path d="M2 12q4-7 10-7t10 7q-4 7-10 7T2 12Z"/><circle cx="12" cy="12" r="3"/>',
+  library: '<path d="M4 4v16m5-16v16M14 4l5 16"/>',
+  search: '<circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/>',
 }
 export function icon(key, size = 19) {
   return `<svg class="icon" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${shapes[key] || ''}</svg>`

@@ -9,6 +9,21 @@ export function normalize(key, input = {}) {
   for (const name of Object.keys(s))
     if (typeof s[name] === 'number') s[name] = clamp(input[name], -100, 100, s[name])
   s.view = clamp(s.view, 0, views.length - 1)
+  const example = labs[key].example
+  if (example?.initial) {
+    s.op = key === 'integer-steps' ? 0 : clamp(s.op, 0, 1)
+    for (const k of ['a', 'b', 'c', 'd']) {
+      const denom = key === 'rationals' && (k === 'b' || k === 'd')
+      s[k] = clamp(s[k], denom ? 1 : -6, 6)
+    }
+    return s
+  }
+  if (example) {
+    s.op = clamp(s.op, 0, example.ops.length - 1)
+    s.x = clamp(s.x, 0, (example.ops[s.op].left || example.names).length - 1)
+    s.y = clamp(s.y, 0, example.names.length - 1)
+    return s
+  }
   const bounds = { cyclic: [2, 24], dihedral: [3, 8], builder: [2, 6], quotient: [2, 24] }
   if ('n' in s) s.n = clamp(s.n, ...(bounds[key] || [2, 12]))
   if ('m' in s) s.m = clamp(s.m, 2, 12)
