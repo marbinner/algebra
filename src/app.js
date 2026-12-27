@@ -1,3 +1,4 @@
+import { buildIndex, search, matcher } from './search.js'
 import { labs, addTable } from './labs.js'
 import { icon } from './icons.js'
 import { range, mod, degree, swap } from './math.js'
@@ -32,6 +33,9 @@ const safe = (t) =>
     .replaceAll('"', '&quot;')
 const button = (action, ico, label, cls = '', only = false) =>
   `<button data-act="${action}" class="btn ${cls} ${only ? 'icon-btn' : ''}" aria-label="${label}" ${only ? `title="${label}"` : ''}>${icon(ico)}${only ? '' : `<span>${label}</span>`}</button>`
+const index = buildIndex(labs, lessons, glossary)
+const menuTrigger = () => topbar.querySelector('[data-act="menu"]')
+const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'
 let page = 'lab',
   key = 'cyclic',
   s,
@@ -144,16 +148,58 @@ function library() {
 function frame() {
   topbar.innerHTML = `<div class="brand-wrap">${button('menu', 'menu', 'Menu', 'mobile', true)}
     <button class="brand" data-act="home"><img src="./assets/mark.svg" width="36" height="36" alt="">Algebra Lab</button></div>
-    <nav>${nav()}</nav><div class="header-buttons">
+    <nav aria-label="Main">${nav()}</nav><div class="header-buttons">
+    <button class="btn quick-trigger" data-act="find" aria-label="Search Algebra Lab" title="Search Algebra Lab (${shortcut})">${icon('search', 17)}<span>Search</span><kbd>${shortcut}</kbd></button>
     ${button('help', 'help', 'Guide', 'help', true)}<i></i>${button('saved', 'bookmark', 'Saved', 'saved')}
     ${button('share', 'share', 'Share', 'primary share')}</div>`
+  menuTrigger().setAttribute('aria-controls', 'library')
+  menuTrigger().setAttribute('aria-expanded', 'false')
   side.innerHTML =
-    `<div class="mobile-nav"><div class="section-name">Explore</div>${nav()}<button data-act="help">${icon('help', 20)}Guide</button></div><div class="lib-body">` +
+    `<div class="drawer-heading"><span>Browse</span><button aria-label="Close menu" data-act="menu">${icon('x')}</button></div><div class="mobile-nav">${nav()}<button data-act="help">${icon('help', 20)}Guide</button></div><div class="lib-body">` +
     library() +
     `</div><div class="lib-bottom"><button data-act="glossary">${icon('book', 20)}Glossary</button></div>`
 }
+// Keep scroll and answers attached to a history entry. Returning from
+// a linked experiment should also resume that same reading position.
+history.scrollRestoration = 'manual'
+let currentPlace, returnPlace
+const places = new Map()
+function rememberPlace() {
+  if (!currentPlace) return
+  const active = $('.lesson [aria-pressed="true"][data-act^="answer:"]')
+  const state = {
+    y: scrollY,
+    answer: active ? Number(active.dataset.act.split(':')[1]) : undefined,
+    details: [...main.querySelectorAll('.practice details')].map((el) => el.open),
+    query: main.querySelector('input[type=search]')?.value,
+  }
+  places.set(currentPlace, state)
+  if (places.size > 80) places.delete(places.keys().next().value)
+}
+function restorePlace(place) {
+  if (place?.query) {
+    const input = main.querySelector('input[type=search]')
+    if (input) {
+      input.value = place.query
+      filterPage(input)
+    }
+  }
+  if (place?.answer !== undefined && $('#question')) {
+    const lesson = lessons.find((l) => l.id === lessonId)
+    $('#question').innerHTML = question(lesson, place.answer)
+  }
+  main.querySelectorAll('.practice details').forEach((el, i) => (el.open = !!place?.details?.[i]))
+  window.scrollTo(0, place?.y || 0)
+}
+let visitId = 0
 function route() {
+  rememberPlace()
+  const resume = fromLesson && location.hash === '#study?' + fromLesson ? places.get(returnPlace) : null
+  const familyQuery =
+    page === 'examples' && location.hash.split('?')[0] === '#examples' ? $('#example-search')?.value : ''
   fromLesson = page === 'study' ? lessonId : undefined
+  if (fromLesson) returnPlace = currentPlace
+  currentPlace = null
   if (page === 'lab' && s && !labs[key].example) previousLab = encode(key, s, quest?.key)
   stop()
   menu(false)
@@ -164,6 +210,11 @@ function route() {
   const hash = location.hash
   const route = hash.slice(1).split('?')[0]
   page = route === 'map' ? 'atlas' : ['challenges', 'examples', 'study'].includes(route) ? route : 'lab'
+  if (page !== 'lab') {
+    fromLesson = undefined
+    currentPlace = history.state?.place || String(performance.timeOrigin) + '-' + ++visitId
+    history.replaceState({ place: currentPlace }, '')
+  }
   if (page === 'study') lessonId = hash.split('?')[1]
   if (page === 'examples') family = families[Number(hash.split('?')[1]) - 1] || ''
   if (page === 'lab') {
@@ -175,17 +226,19 @@ function route() {
     s = state.s
     quest = challenges.find((q) => q.key === key && q.key === state.quest)
   }
-  if (page === 'atlas')
+  if (page === 'atlas') {
     topic = Math.max(
       0,
       topics.findIndex((_, i) => topicSlug(i) === hash.split('?')[1]?.split('&')[0]),
     )
-  if (page === 'atlas') diagram = diagramFor(topic, Number(hash.split('&')[1]))
+    diagram = diagramFor(topic, Number(hash.split('&')[1]))
+  }
   frame()
   main.innerHTML = `<div class="inner"></div>`
   const inner = $('.inner')
   if (page === 'lab') {
-    inner.innerHTML = `<div class="intro lab-intro"><div class="heading"><h1>${labs[key].name}</h1><span class="badge" id="badge"></span></div>
+    const source = lessons.find((l) => l.id === fromLesson)
+    inner.innerHTML = `<div class="intro lab-intro">${source ? `<a class="return-lesson" href="#study?${source.id}">${icon('left', 16)} Back to lesson<span>${source.title}</span></a>` : ''}<div class="heading"><h1>${labs[key].name}</h1><span class="badge" id="badge"></span></div>
       <p id="description"></p><div class="tools">${button('reset', 'reset', 'Reset', 'reset')}${button('save', 'bookmark', 'Save', 'outlined')}</div></div>
       <div id="objective"></div>
       <div class="columns" id="experiment">
@@ -193,7 +246,7 @@ function route() {
         <div class="canvas-head"><div class="tabs" role="group" aria-label="Visualization"></div>
           ${button('expand', 'expand', 'Expand diagram', 'expand', true)}</div>
         <div id="scene"></div>
-        <div id="transport"></div>
+        <div id="transport" aria-live="polite"></div>
       </section>
       <aside class="sidepanels">
         <section class="box parameters"><h2>${icon('sliders', 20)}Parameters</h2>
@@ -214,7 +267,15 @@ function route() {
           : page === 'examples'
             ? 'Examples'
             : 'Challenges') + ' · Algebra Lab'
-  window.scrollTo(0, 0)
+  if (side.clientHeight) {
+    side.scrollTop = 0
+    const active = side.querySelector('.lib-body [aria-current]')
+    if (active && active.offsetTop + active.offsetHeight > side.clientHeight - 54)
+      side.scrollTop = active.offsetTop - side.clientHeight / 2
+  }
+  if (main.dataset.ready) main.focus({ preventScroll: true })
+  main.dataset.ready = 'true'
+  restorePlace(places.get(currentPlace) || resume || { query: familyQuery })
 }
 function go(hash) {
   if (location.hash === hash) route()
@@ -260,7 +321,8 @@ function render(options = {}) {
     (lab.example ? exampleConnection(key, families.indexOf(lab.category)) : related(key, s)) +
     reading(key, fromLesson)
   $('#badge').innerHTML = model.badge
-  $('#description').innerHTML = model.description
+  const task = lessons.find((l) => l.id === fromLesson && l.lab.split('?')[0] === key)
+  $('#description').innerHTML = task ? task.task : model.description
   $('.tabs').innerHTML =
     lab.views.length === 1
       ? `<strong>${icon(lab.views[0][0])}${lab.views[0][1]}</strong>`
@@ -295,7 +357,7 @@ function render(options = {}) {
     .join('')
   $('#insight').innerHTML = `<h2>${icon('observe', 18)}What to notice</h2>
     <p>${model.insight}</p>
-    ${more ? `<p class="why-text">${model.why}</p>` : ''}
+    ${more ? `<p class="why-text">${task ? model.description + ' ' : ''}${model.why}</p>` : ''}
     <button class="why" aria-expanded="${more}" data-act="why">Why it works ${icon('down', 16)}</button>
     <div class="try"><button data-act="try">${icon(lab.example?.ops ? 'table' : 'lab', 17)}${model.try[0]}</button></div>`
   renderQuest()
@@ -309,6 +371,7 @@ function render(options = {}) {
 function renderFoot() {
   const p = model.playback
   const foot = $('#transport')
+  foot.setAttribute('aria-live', playing ? 'off' : 'polite')
   foot.className = p ? 'playback' : 'foot'
   if (!p) {
     foot.innerHTML = model.foot
@@ -355,6 +418,13 @@ function play() {
 function menu(open) {
   document.body.classList.toggle('menu-open', open)
   $('#scrim').hidden = !open
+  topbar.inert = main.inert = open
+  $('.skip').inert = open
+  menuTrigger()?.setAttribute('aria-expanded', String(open))
+  if (open) {
+    side.scrollTop = 0
+    side.querySelector('[data-act="menu"]').focus()
+  } else if (side.contains(document.activeElement)) menuTrigger()?.focus({ preventScroll: true })
 }
 function expand(on) {
   expanded = on
@@ -390,10 +460,56 @@ function bookmarks() {
       : '<p>Choose Save in the playground to keep an experiment and its settings in this browser.</p>',
   )
 }
+function showSearch() {
+  modal(
+    'Search Algebra Lab',
+    `<div class="quick-search"><label>${icon('search', 20)}<input id="quick" type="search" autocomplete="off" placeholder="Find a topic or symbol" aria-label="Search lessons, examples and terms" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="results"></label>
+   <div class="result-count" role="status"></div>
+   <div id="results" role="listbox" aria-label="Search results"></div>
+   <div class="keys"><kbd>↑</kbd><kbd>↓</kbd> Navigate <kbd>Enter</kbd> Open <kbd>Esc</kbd> Close</div></div>`,
+  )
+  showResults('')
+  $('#quick').focus()
+}
+function showResults(query) {
+  const results = search(index, query)
+  $('.result-count').textContent = query.trim()
+    ? results.length + ' ' + (results.length === 1 ? 'result' : 'results')
+    : 'Suggested starting points'
+  $('#results').innerHTML =
+    results
+      .map(
+        (e, i) =>
+          `<div id="result-${i}" role="option" aria-selected="false" data-act="${e.action}">${icon(e.icon, 17)}<span>${e.title}${e.symbol ? ` <small>${e.symbol}</small>` : ''}</span><small>${e.kind}</small></div>`,
+      )
+      .join('') || '<p>No matches. Try a topic like “fields” or a symbol like “C4”.</p>'
+  $('#results').scrollTop = 0
+  selectResult(0)
+}
+function selectResult(step) {
+  const input = $('#quick'),
+    options = [...$('#results').querySelectorAll('[role=option]')]
+  const old = $('#results [aria-selected=true]')
+  if (!options.length) {
+    input.removeAttribute('aria-activedescendant')
+    return
+  }
+  const next = options[old ? mod(options.indexOf(old) + step, options.length) : 0]
+  old?.setAttribute('aria-selected', 'false')
+  next.setAttribute('aria-selected', 'true')
+  input.setAttribute('aria-activedescendant', next.id)
+  next.scrollIntoView({ block: 'nearest' })
+}
+function filterPage(input) {
+  if (input.id === 'example-search') $('#example-list').innerHTML = exampleList(input.value, family)
+  if (input.id === 'lesson-search') $('#lessons').innerHTML = syllabus(completed, review, input.value)
+}
 function glossaryList(query = '') {
-  const q = query.trim().toLowerCase()
-  const matches = glossary.filter(([name]) => name.toLowerCase().includes(q))
-  const filtered = matches.length ? matches : glossary.filter(([, def]) => def.toLowerCase().includes(q))
+  const match = matcher(query)
+  const matches = glossary
+    .filter(([name]) => match(name))
+    .sort(([a], [b]) => Number(b === query) - Number(a === query))
+  const filtered = matches.length ? matches : glossary.filter(([, def]) => match(def))
   $('#terms').scrollTop = 0
   $('#terms').innerHTML =
     filtered
@@ -425,6 +541,13 @@ function action(code) {
       node.setAttribute('aria-expanded', String(!node.nextElementSibling.hidden))
       break
     }
+    case 'jump': {
+      const el = document.getElementById(x)
+      el.tabIndex = -1
+      el.focus({ preventScroll: true })
+      el.scrollIntoView({ block: 'start' })
+      break
+    }
     case 'lesson':
       go('#study?' + x)
       break
@@ -453,6 +576,9 @@ function action(code) {
     case 'cell':
       update({ x: n, y: Number(y) })
       break
+    case 'repeat':
+      update({ y: model.repeat })
+      break
     case 'exchange':
       update({ x: s.y, y: s.x })
       break
@@ -465,7 +591,8 @@ function action(code) {
     case 'topic':
       topic = n
       $('.inner').innerHTML = atlasPage(n, diagram)
-      history.replaceState(null, '', '#map?' + topicSlug(n) + (diagram ? '&' + diagram : ''))
+      $('.atlas-graph [aria-pressed=true]').focus({ preventScroll: true })
+      history.replaceState(history.state, '', '#map?' + topicSlug(n) + (diagram ? '&' + diagram : ''))
       if (innerWidth < 980) $('.atlas-info').scrollIntoView({ block: 'nearest' })
       break
     case 'quest':
@@ -590,6 +717,19 @@ function action(code) {
               ),
       })
       break
+    case 'find':
+      showSearch()
+      break
+    case 'clear': {
+      const input = main.querySelector('input[type=search]')
+      input.value = ''
+      if (x === 'examples' && family) go('#examples')
+      else {
+        filterPage(input)
+        input.focus()
+      }
+      break
+    }
     case 'help':
       modal(
         'Using Algebra Lab',
@@ -600,6 +740,7 @@ function action(code) {
       <h3>Connect the ideas</h3><p>Look under “Why it works” for the reasoning, or use the structure map to explore related examples.</p>
       <h3>Compare examples</h3><p>In Examples, fix the left input and follow where the right inputs go. On a finite structure, open Table to see the operation or Laws to check every case.</p>
       <h3>Keep an experiment</h3><p>Save keeps settings in your browser. Share copies a link that restores them. Press Escape to leave an expanded view.</p>
+      <h3>Search anywhere</h3><p>Press <kbd>${shortcut}</kbd> to find a topic or symbol. Use the arrow keys to select a result and Enter to open it.</p>
       ${button('glossary', 'book', 'Open glossary', 'outlined')}</div>`,
       )
       break
@@ -609,8 +750,9 @@ function action(code) {
         'Glossary',
         '<input id="search" type="search" aria-label="Search terms" placeholder="Search terms…"><div id="terms"></div>',
       )
-      glossaryList()
-      $('#search').focus()
+      $('#search').value = glossary[n]?.[0] || ''
+      glossaryList($('#search').value)
+      $('#search').select()
       break
     case 'save':
       modal(
@@ -663,6 +805,11 @@ function action(code) {
 }
 document.addEventListener('click', (e) => {
   const target = e.target.closest('[data-act]')
+  if (e.target.closest('.skip')) {
+    e.preventDefault()
+    main.focus()
+    return
+  }
   if (target) action(target.dataset.act)
   if (e.target === $('#scrim')) menu(false)
   if (e.target === dialog && e.clientX !== 0 && e.target.getBoundingClientRect()) {
@@ -686,10 +833,8 @@ document.addEventListener('input', (e) => {
   const select = e.target.dataset.select
   if (select === 'family') action('family:' + e.target.value)
   else if (select) update({ [select]: Number(e.target.value) })
-  if (e.target.id === 'example-search')
-    $('#example-list').innerHTML = exampleList(e.target.value, family)
-  if (e.target.id === 'lesson-search')
-    $('#lessons').innerHTML = syllabus(completed, review, e.target.value)
+  if (e.target.id === 'quick') showResults(e.target.value)
+  if (e.target.type === 'search') filterPage(e.target)
   if (e.target.id === 'speed') {
     speed = Number(e.target.value)
     if (playing) {
@@ -701,6 +846,33 @@ document.addEventListener('input', (e) => {
   if (e.target.id === 'search') glossaryList(e.target.value)
 })
 document.addEventListener('keydown', (e) => {
+  if (e.isComposing) return
+  if (document.body.classList.contains('menu-open') && e.key === 'Tab') {
+    const controls = [...side.querySelectorAll('button')].filter((el) => el.offsetHeight)
+    if (e.shiftKey && document.activeElement === controls[0]) {
+      e.preventDefault()
+      controls.at(-1).focus()
+    } else if (!e.shiftKey && document.activeElement === controls.at(-1)) {
+      e.preventDefault()
+      controls[0].focus()
+    }
+    return
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !dialog.open && !expanded) {
+    e.preventDefault()
+    showSearch()
+    return
+  }
+  if (e.target.id === 'quick') {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      selectResult(e.key === 'ArrowDown' ? 1 : -1)
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      $('#results [aria-selected=true]')?.click()
+    }
+  }
   if (e.key === 'Escape' && !dialog.open) {
     if (expanded) expand(false)
     menu(false)
@@ -728,5 +900,6 @@ main.addEventListener('pointermove', (e) => {
   if (s[u] !== x || s[v] !== y) update({ [u]: x, [v]: y })
 })
 main.addEventListener('lostpointercapture', () => (drag = null))
+matchMedia('(max-width:1080px)').addEventListener('change', () => menu(false))
 window.addEventListener('hashchange', route)
 route()

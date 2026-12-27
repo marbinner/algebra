@@ -15,10 +15,11 @@
     <script type="module" src="./src/app.js"></script>
   </head>
   <body>
+    <a href="#main" class="skip">Skip to content</a>
     <header id="top"></header>
     <div class="workspace">
-      <aside id="library"></aside>
-      <main id="main"></main>
+      <aside id="library" aria-label="Browse"></aside>
+      <main id="main" tabindex="-1"></main>
     </div>
     <button id="scrim" aria-label="Close menu" hidden></button>
     <dialog id="dialog" aria-labelledby="dialog-title"></dialog>

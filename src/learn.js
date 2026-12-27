@@ -667,7 +667,7 @@ export const challenges = [
 ]
 export const libraryPage = (
   done,
-) => `<div class="intro"><h1>Challenges</h1><p>Make a prediction, then test it in the playground. Your progress stays in this browser.</p></div>
+) => `<div class="intro"><h1>Challenges</h1><p>Make a prediction, then test it in the playground.</p><div class="challenge-progress">${icon('challenge', 17)}${challenges.filter((q) => done.includes(q.key)).length} of ${challenges.length} solved</div></div>
   <div class="quest-grid">${challenges
     .map(
       ({ key, title, goal }, i) => `<button data-act="quest:${i}" class="quest box">

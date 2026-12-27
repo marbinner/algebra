@@ -1,5 +1,8 @@
 // All icons use the same 24-unit drawing grid.
 const shapes = {
+  arrow: '<path d="M4 12h16m-6-6 6 6-6 6"/>',
+  return: '<path d="M20 5v7a3 3 0 0 1-3 3H4m6-6-6 6 6 6"/>',
+  left: '<path d="M19 12H4m6 6-6-6 6-6"/>',
   lab: '<path d="M9 3h6m-5 0v6L4 19a1.4 1.4 0 0 0 1.3 2h13.4a1.4 1.4 0 0 0 1.3-2L14 9V3M7 14q2-1.5 5 0t5 0"/>',
   atlas:
     '<path d="M10 6 5 16m9-10 5 10m-11 2h8"/><circle cx="12" cy="5" r="2.8"/><circle cx="5" cy="18" r="2.8"/><circle cx="19" cy="18" r="2.8"/>',

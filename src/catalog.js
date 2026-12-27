@@ -46,7 +46,12 @@ for (const n of [4, 6, 8, 12])
     digits(n),
     [sum(addN(n))],
     [2, 1],
-    'Count steps on a ' + n + '-position clock. Which step visits every position?',
+    {
+      4: 'Compare a single step with a half turn. Which one visits every point?',
+      6: 'Look for two different steps of order three. Do they reach the same points?',
+      8: 'Try each odd step. How many generate the entire group?',
+      12: 'Compare steps of size 3 and 4. How does the step size affect the period?',
+    }[n],
     'A step of 1 generates the entire group. A step of 2 stays in the same parity class. The order of a step is the clock size divided by its greatest common divisor with the step.',
     { lesson: 'cyclic' },
   )

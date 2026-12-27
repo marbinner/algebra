@@ -1,3 +1,4 @@
+import { matcher } from './search.js'
 import { range, classify, image } from './math.js'
 import { catalog } from './catalog.js'
 import { icon } from './icons.js'
@@ -248,7 +249,7 @@ function lawView(e, op, check) {
       'Scaling distributes over vector addition.',
     )
   }
-  return `<div class="laws"><h3>${op.name} · exhaustive checks</h3>${out}</div>`
+  return `<div class="laws"><h2>${op.name} · exhaustive checks</h2>${out}</div>`
 }
 export function exampleLab(e) {
   const { names, ops } = e,
@@ -332,7 +333,8 @@ export function exampleLab(e) {
                 : actionMap(names, (i) => f(x, i), y, 't  ↦  ' + caption),
         foot: `<strong class="equation">${expr} = ${names[out]}</strong>
           ${rule.left ? '' : `<button class="btn outlined" data-act="exchange">${icon('permutation', 15)}Swap</button>`}
-          <button class="btn outlined" data-act="set:y:${out}" title="Use the result as the next right input">Repeat</button>`,
+          <button class="btn outlined" data-act="repeat" title="Use the result as the next right input">Repeat</button>`,
+        repeat: out,
         facts: [['Elements', n], fact],
         insight: detail,
         why: e.why,
@@ -351,28 +353,23 @@ function cycleSize(f, x, identity) {
   return order
 }
 export const families = [...new Set(catalog.map((e) => e.family))]
-const match = (t) =>
-  t
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[^a-z0-9α-ω]+/g, '')
 export function exampleList(query = '', family = '') {
+  const matches = matcher(query)
   const results = catalog.filter(
     (e) =>
-      (!family || e.family === family) &&
-      match([e.title, e.symbol, e.family, e.description, e.why].join(' ')).includes(match(query)),
+      (!family || e.family === family) && matches(e.title, e.symbol, e.family, e.description, e.why),
   )
   if (!results.length)
-    return '<p class="empty">No matches. Try a shorter search or select all families.</p>'
+    return '<div class="empty"><b>No matching examples</b><p>Try another term or search across all families.</p><button class="btn outlined" data-act="clear:examples">Clear filters</button></div>'
   return indices(families, (f) => {
     const group = results.filter((e) => e.family === f)
     if (!group.length) return ''
-    return `<section class="catalog-section"><h2>${f}<small>${group.length}</small></h2><div class="example-links">${indices(group, (e) => `<a href="#${e.id}"><span class="symbol">${e.symbol}</span><div><b>${e.title}</b><p>${e.description}</p></div></a>`)}</div></section>`
+    return `<section class="catalog-section"><h2>${f}<small>${group.length}</small></h2><div class="example-links">${indices(group, (e) => `<a href="#${e.id}"><span class="symbol">${e.symbol}</span><div><b>${e.title}</b><p>${e.description}</p></div>${icon('right', 16)}</a>`)}</div></section>`
   })
 }
 export function catalogPage(family) {
-  return `<div class="intro"><h1>Examples</h1><p>${catalog.length} structures. Try operations on finite sets and explore infinite objects through samples.</p></div>
- <div class="search-bar"><label>${icon('search')}<input type="search" placeholder="Search names, symbols or properties" aria-label="Search examples" id="example-search"></label>
+  return `<div class="intro"><h1>Examples</h1><p>${catalog.length} structures across ${families.length} families. Choose one to explore its operations.</p></div>
+ <div class="search-bar"><label>${icon('search')}<input type="search" placeholder="Search name, symbol or property" aria-label="Search examples" id="example-search"></label>
  ${picker('family', 'Family', ['All families', ...families], families.indexOf(family) + 1)}</div>
  <div id="example-list">${exampleList('', family)}</div>`
 }

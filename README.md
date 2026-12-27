@@ -6,6 +6,8 @@ Explore abstract algebra by changing one rule at a time. Start with a visual exp
 
 ## Ways to study
 
+Press **Ctrl K** or **⌘ K**, or use the search icon in the header, to find a lesson, definition or experiment. Typing `F9` also finds 𝔽₉. Navigate results with the arrow keys and Enter. When you open an experiment from a lesson, use **Back to lesson** to return to your place, including open hints and your selected answer.
+
 - The [study guide](https://marbinner.github.io/algebra/#study) connects 52 lessons across foundations, groups, rings, fields, modules and further directions. Each lesson links to an experiment and includes a self-check and a problem with a hint and solution.
 - The [example library](https://marbinner.github.io/algebra/#examples) contains 64 examples in nine families. Search for a name, symbol or property. Compare [the Klein group](https://marbinner.github.io/algebra/#klein) with [the cyclic group of order four](https://marbinner.github.io/algebra/#c4?x=1&y=0). Can the first element you choose generate all four?
 - The [structure map](https://marbinner.github.io/algebra/#map) follows relationships between structures. Its other tabs connect [single operations to groups](https://marbinner.github.io/algebra/#map?magma) and [domains to fields](https://marbinner.github.io/algebra/#map?integral-domain).
@@ -58,6 +60,7 @@ In **Settings → Pages**, select **Deploy from a branch**, **main** and **/ (ro
 - `src/course.js`, `src/practice.js` and `src/study.js` contain the lessons, exercises and study interface.
 - `src/learn.js` contains the maps, glossary and challenge conditions.
 - `src/connect.js` carries examples between experiments.
+- `src/search.js` matches names, concepts and mathematical symbols.
 - `src/state.js` validates parameters and reads or writes share links.
 - `src/app.js` handles browser interaction and local persistence.
 

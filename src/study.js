@@ -1,3 +1,4 @@
+import { matcher } from './search.js'
 import { lessons } from './course.js'
 import { icon } from './icons.js'
 import { labs } from './labs.js'
@@ -27,7 +28,7 @@ export function studySide(id, completed) {
   const active = byId(id)
   return `<div class="section-name">Study guide</div>
  <button data-act="page:study" ${active ? '' : 'aria-current="page"'}>${icon('library')}All lessons</button>
- <div class="side-progress"><span>${completed.length} / ${lessons.length} checks passed</span><progress value="${completed.length}" max="${lessons.length}"></progress></div>
+ <div class="side-progress" ${active ? '' : 'hidden'}><span>${completed.length} / ${lessons.length} checks passed</span><progress aria-label="Study progress" value="${completed.length}" max="${lessons.length}"></progress></div>
  ${unitNames
    .map(
      (
@@ -51,12 +52,8 @@ const progress = (l, done, marked) =>
       ? `<small class="finished">${icon('check', 15)}Passed</small>`
       : ''
 export function syllabus(done, marked, filter = '') {
-  const words = filter.toLowerCase().split(/\s+/)
-  const list = lessons.filter((l) =>
-    words.every((q) =>
-      [l.unit, l.title, l.idea, l.example, l.proof].join(' ').toLowerCase().includes(q),
-    ),
-  )
+  const match = matcher(filter)
+  const list = lessons.filter((l) => match(l.title, l.unit, l.idea, l.proof, l.example, l.task))
   const groups = unitNames.map((u) => [u, list.filter((l) => l.unit === u)])
   if (!filter && marked.length)
     groups.unshift(['Review queue', lessons.filter((l) => marked.includes(l.id))])
@@ -65,16 +62,17 @@ export function syllabus(done, marked, filter = '') {
       .filter(([, ls]) => ls.length)
       .map(
         ([unit, ls]) =>
-          `<section class="course-unit"><h2>${unit}</h2>${ls.map((l) => `<a href="${destination(l.id)}"><span>${l.title}</span>${progress(l, done, marked)}</a>`).join('')}</section>`,
+          `<section class="course-unit"><h2>${unit}${unitNames.includes(unit) ? `<small>${ls.length}</small>` : icon('bookmark', 16)}</h2>${ls.map((l) => `<a href="${destination(l.id)}"><span class="lesson-number">${String(lessons.indexOf(l) + 1).padStart(2, '0')}</span><span>${l.title}</span>${progress(l, done, marked) || icon('right', 16)}</a>`).join('')}</section>`,
       )
-      .join('') || '<p>No matching lessons. Try a different keyword.</p>'
+      .join('') ||
+    '<div class="empty"><b>No matching lessons</b><p>Try another topic or return to the full guide.</p><button data-act="clear:study" class="btn outlined">Show all lessons</button></div>'
   )
 }
 function studyHome(done, marked) {
   const next = lessons.find((l) => !done.includes(l.id)) || lessons[0]
-  return `<div class="intro"><h1>Study guide</h1><p>${lessons.length} lessons with worked examples, proof ideas and practice. Start at the beginning or look up a topic.</p></div>
- <div class="course-start"><div><h2>${done.length === lessons.length ? 'Revisit the foundations' : done.length ? 'Your next lesson' : 'Start here'}</h2><a href="${destination(next.id)}">${next.title}</a></div>
- <div class="progress-label">${done.length} of ${lessons.length} checks passed <progress max="${lessons.length}" value="${done.length}"></progress></div></div>
+  return `<div class="intro"><h1>Study guide</h1><p>${lessons.length} lessons across ${unitNames.length} units. Work through the course or look up a topic.</p></div>
+ <div class="course-start"><div class="course-prompt"><span>${icon('book', 22)}</span><div><h2>${done.length === lessons.length ? 'Revisit the foundations' : done.length ? 'Your next lesson' : 'Start here'}</h2><a href="${destination(next.id)}">${next.title}${icon('arrow', 18)}</a></div></div>
+ <div class="progress-label">${done.length} of ${lessons.length} checks passed <progress aria-label="Study progress" max="${lessons.length}" value="${done.length}"></progress></div></div>
  <div class="search-bar"><label>${icon('search')}<input id="lesson-search" type="search" placeholder="Find a lesson or concept" aria-label="Search lessons"></label></div>
  <div class="syllabus" id="lessons">${syllabus(done, marked)}</div>`
 }
@@ -98,23 +96,32 @@ export function studyPage(id, done, marked) {
     [lessons[i - 1], 'Previous'],
     [lessons[i + 1], 'Next'],
   ]
-  return `<div class="lesson-heading"><a href="#study">Study guide</a><span>/</span>${l.unit}</div>
+  return `<div class="lesson-heading"><a href="#study">Study guide</a>${icon('right', 13)}<span>${l.unit}</span></div>
  <div class="lesson-columns"><article class="lesson">
  <h1>${l.title}</h1><p class="lead">${l.idea}</p>
- <h2>Worked example</h2><p>${l.example}</p>
- <h2>Proof idea</h2><p>${l.proof}</p>
- <div class="exercise"><h2>${icon('lab', 18)} Try it in the playground</h2><p>${l.task}</p>
+ <h2 id="worked">Worked example</h2><p>${l.example}</p>
+ <h2 id="proof">Proof idea</h2><p>${l.proof}</p>
+ <div id="experiment-link" class="exercise"><h2>${icon('lab', 18)} Try it in the playground</h2><p>${l.task}</p>
  <a class="btn outlined" href="#${l.lab}">${icon(example.icon, 17)}${example.name}</a></div>
  <section id="question">${question(l)}</section>
- <section class="practice">
+ <section id="practice" class="practice">
  <h2>Work it out</h2><p>${problem}</p>
- <details><summary>Hint</summary><p>${hint}</p></details>
- <details><summary>Worked solution</summary><p>${solution}</p></details>
+ <details><summary>Hint${icon('down', 17)}</summary><p>${hint}</p></details>
+ <details><summary>Worked solution${icon('down', 17)}</summary><p>${solution}</p></details>
  </section>
- <div class="lesson-nav">${neighbors.map(([n, label]) => (n ? `<a href="${destination(n.id)}"><small>${label}</small>${n.title}</a>` : '<a href="#study">All lessons</a>')).join('')}</div>
+ <div class="lesson-nav">${neighbors.map(([n, label]) => (n ? `<a href="${destination(n.id)}"><small>${label === 'Previous' ? icon('left', 15) : ''}${label}${label === 'Next' ? icon('arrow', 15) : ''}</small>${n.title}</a>` : '<a href="#study">All lessons</a>')).join('')}</div>
  </article>
  <aside class="lesson-margin">
  <div class="lesson-position">Lesson ${i + 1} / ${lessons.length}</div>
+ <div class="lesson-jump">${[
+   ['worked', 'Worked example'],
+   ['proof', 'Proof idea'],
+   ['experiment-link', 'Experiment'],
+   ['question', 'Quick check'],
+   ['practice', 'Practice'],
+ ]
+   .map(([id, title]) => `<button data-act="jump:${id}">${title}</button>`)
+   .join('')}</div>
  <button class="btn outlined" id="review" data-act="review" aria-pressed="${marked.includes(id)}">${reviewLabel(marked.includes(id))}</button>
  <button class="btn outlined" data-act="glossary">${icon('book', 16)}Glossary</button><span id="passed">${done.includes(l.id) ? 'Check passed' : ''}</span>
  ${more.length ? `<h3>Related examples</h3>${more.map((e) => `<a href="#${e.example.id}">${e.name}</a>`).join('')}` : ''}
