@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta
+      name="description"
+      content="Play with algebraic structures. See groups, rings, fields, vector spaces and modules through interactive diagrams and guided challenges."
+    />
+    <title>Algebra Lab</title>
+    <link rel="icon" href="./assets/mark.svg" />
+    <link rel="preload" href="./assets/dm-sans.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./src/app.js"></script>
+  </head>
+  <body>
+    <header id="top"></header>
+    <div class="workspace">
+      <aside id="library"></aside>
+      <main id="main"></main>
+    </div>
+    <button id="scrim" aria-label="Close menu" hidden></button>
+    <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+    <div role="status" id="toast"></div>
+    <noscript>Please enable JavaScript to explore Algebra Lab.</noscript>
+  </body>
+</html>
